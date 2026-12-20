@@ -2,135 +2,195 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Friends List Config</title>
+  <title>Stream Team Config</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://extension-files.twitch.tv https://extension.twitch.tv; img-src * data:; connect-src https://api.twitch.tv;">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://extension-files.twitch.tv https://extension.twitch.tv; style-src 'self' 'unsafe-inline'; img-src * data:; connect-src https://api.twitch.tv;">
   <style>
-    body {font-family: Arial, sans-serif; background:#18181b; color:#efeff1; padding:20px;}
-    input {width:100%; padding:10px; margin:10px 0; background:#1f1f23; border:1px solid #9146ff; color:#fff;}
-    button {background:#9146ff; color:#fff; border:none; padding:10px 20px; cursor:pointer; margin:5px;}
-    button:hover {background:#7c3aed;}
-    .friend {display:flex; align-items:center; background:#1f1f23; padding:10px; margin:10px 0;}
-    .friend img {border-radius:50%; width:48px; height:48px; margin-right:10px;}
-    .friend span {flex:1;}
-    .warning {color:#ff6b6b; padding:10px; border:1px solid #ff4d4d; border-radius:4px; margin:10px 0;}
+    body { font-family: Arial, sans-serif; background:#18181b; color:#efeff1; padding:20px; max-width:640px; }
+    h1 { margin-top:0; }
+    h2 { font-size:16px; margin:24px 0 8px; border-bottom:1px solid #333; padding-bottom:4px; }
+    input[type=text], input[type=number] { padding:10px; background:#1f1f23; border:1px solid #555; color:#fff; border-radius:4px; }
+    input[type=text] { width:calc(100% - 130px); }
+    input[type=number] { width:70px; }
+    input[type=color] { width:56px; height:36px; border:none; background:none; padding:0; cursor:pointer; vertical-align:middle; }
+    button { background:#9146ff; color:#fff; border:none; padding:10px 18px; cursor:pointer; margin:5px 5px 5px 0; border-radius:4px; }
+    button:hover { background:#7c3aed; }
+    button.secondary { background:#3a3a3d; }
+    .row { margin:10px 0; display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+    .friend { display:flex; align-items:center; background:#1f1f23; padding:8px 10px; margin:8px 0; border-radius:6px; }
+    .friend img { border-radius:50%; width:40px; height:40px; margin-right:10px; }
+    .friend span { flex:1; }
+    .notice { color:#ffb86b; padding:10px; border:1px solid #ffb86b; border-radius:4px; margin:10px 0; display:none; }
+    #status { color:#7ee787; min-height:20px; }
+    #preview { display:flex; height:64px; width:360px; margin-top:10px; border-radius:0 10px 10px 0; overflow:hidden; background:#000; }
+    #pvTray { flex:1; display:flex; align-items:center; gap:10px; padding:0 12px; font-size:12px; }
+    #pvTab { width:36px; display:flex; align-items:center; justify-content:center; font-weight:bold; font-size:11px; writing-mode:vertical-rl; }
+    .dot { width:34px; height:34px; border-radius:50%; background:rgba(255,255,255,.25); }
   </style>
 </head>
 <body>
-  <h1>Friends List Config</h1>
-  <div id="warning" style="display:none;" class="warning">Fallback mode - limited functionality</div>
-  <input type="text" id="username" placeholder="Twitch username (exact login name)" />
-  <button id="add">Add Friend</button>
+  <h1>Stream Team</h1>
+  <div id="notice" class="notice">Test mode: not running inside Twitch. Friends are added by name only, without avatars. Settings are saved in this browser only.</div>
+
+  <h2>Your team</h2>
+  <div>
+    <input type="text" id="username" placeholder="Twitch username (login name)" maxlength="25" />
+    <button id="add">Add</button>
+  </div>
   <div id="list"></div>
-  <button id="save">Save & Close</button>
+
+  <h2>Colors</h2>
+  <div class="row">
+    <label>Tab color <input type="color" id="tabColor"></label>
+    <label>Tray color <input type="color" id="trayColor"></label>
+    <button class="secondary" id="reset">Reset colors</button>
+  </div>
+  <div id="preview"><div id="pvTray"><div class="dot"></div><div class="dot"></div><span id="pvText">Your team</span></div><div id="pvTab">TEAM</div></div>
+
+  <h2>Slide-out</h2>
+  <div class="row">
+    <label>Slide out every <input type="number" id="interval" min="1" max="60" value="5"> minutes (0 turns it off)</label>
+  </div>
+
+  <button id="save">Save</button>
+  <span id="status"></span>
 
   <script src="https://extension-files.twitch.tv/helper/v1/twitch-ext.js"></script>
   <script>
     const clientId = 'v52hn2spd1ldo2zo34iv91xtkoo98s';
-    const listEl = document.getElementById('list');
-    const addBtn = document.getElementById('add');
-    const saveBtn = document.getElementById('save');
-    const warningEl = document.getElementById('warning');
-    let friends = [];
-    let helixToken = null;
+    const CONFIG_VERSION = '1';
+    const DEFAULT_COLORS = { tab: '#9146ff', tray: '#18181b' };
+    const FALLBACK_AVATAR = 'https://static-cdn.jtvnw.net/ttv-static/404_preview-70x70.png';
     const isTwitchContext = typeof Twitch !== 'undefined' && Twitch.ext;
 
-    if (!isTwitchContext) {
-      warningEl.style.display = 'block';
+    const listEl = document.getElementById('list');
+    const statusEl = document.getElementById('status');
+    const tabColorEl = document.getElementById('tabColor');
+    const trayColorEl = document.getElementById('trayColor');
+    const intervalEl = document.getElementById('interval');
+    let friends = [];
+    let helixToken = null;
+
+    if (!isTwitchContext) document.getElementById('notice').style.display = 'block';
+
+    function safeColor(c, fallback) { return /^#[0-9a-f]{6}$/i.test(c || '') ? c : fallback; }
+    function textOn(hex) {
+      const n = parseInt(hex.slice(1), 16);
+      const l = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+      return l > 0.6 ? '#111111' : '#ffffff';
     }
+    function safeImg(u) { return typeof u === 'string' && /^https:\/\//.test(u) ? u : FALLBACK_AVATAR; }
+    function say(msg) { statusEl.textContent = msg; setTimeout(() => { if (statusEl.textContent === msg) statusEl.textContent = ''; }, 4000); }
+
+    function updatePreview() {
+      const tab = safeColor(tabColorEl.value, DEFAULT_COLORS.tab);
+      const tray = safeColor(trayColorEl.value, DEFAULT_COLORS.tray);
+      const pvTray = document.getElementById('pvTray');
+      const pvTab = document.getElementById('pvTab');
+      pvTray.style.background = tray;
+      pvTray.style.color = textOn(tray);
+      pvTray.style.borderRight = '2px solid ' + tab;
+      pvTab.style.background = tab;
+      pvTab.style.color = textOn(tab);
+    }
+    tabColorEl.oninput = updatePreview;
+    trayColorEl.oninput = updatePreview;
+    document.getElementById('reset').onclick = () => {
+      tabColorEl.value = DEFAULT_COLORS.tab;
+      trayColorEl.value = DEFAULT_COLORS.tray;
+      updatePreview();
+    };
 
     function render() {
-      listEl.innerHTML = '';
+      listEl.textContent = '';
       friends.forEach((f, i) => {
         const div = document.createElement('div');
         div.className = 'friend';
-        div.innerHTML = `
-          <img src="${f.profile_image_url || 'https://static-cdn.jtvnw.net/ttv-static/404_preview-48x48.png'}" alt="${f.display_name}" onerror="this.src='https://static-cdn.jtvnw.net/ttv-static/404_preview-48x48.png';">
-          <span>${f.display_name} (${f.login})</span>
-          <button data-index="${i}" style="background:#6441a5;">Remove</button>
-        `;
-        div.querySelector('button').onclick = () => {
-          friends.splice(i, 1);
-          render();
-        };
+        const img = document.createElement('img');
+        img.src = safeImg(f.profile_image_url);
+        img.alt = '';
+        img.onerror = () => { img.src = FALLBACK_AVATAR; };
+        const span = document.createElement('span');
+        span.textContent = f.display_name + ' (' + f.login + ')';
+        const btn = document.createElement('button');
+        btn.className = 'secondary';
+        btn.textContent = 'Remove';
+        btn.onclick = () => { friends.splice(i, 1); render(); };
+        div.append(img, span, btn);
         listEl.appendChild(div);
       });
     }
 
-    addBtn.onclick = async () => {
-      const login = document.getElementById('username').value.trim().toLowerCase();
-      if (!login) return alert('Enter a username');
+    document.getElementById('add').onclick = async () => {
+      const input = document.getElementById('username');
+      const login = input.value.trim().toLowerCase();
+      if (!/^[a-z0-9_]{1,25}$/.test(login)) return say('Usernames use letters, numbers and underscores only.');
+      if (friends.some(f => f.login === login)) return say('Already on the list.');
+
       if (!isTwitchContext || !helixToken) {
-        alert('Fallback: Adding dummy user');
-        friends.push({
-          id: Date.now().toString(),
-          login: login,
-          display_name: login.charAt(0).toUpperCase() + login.slice(1),
-          profile_image_url: 'https://static-cdn.jtvnw.net/ttv-static/404_preview-300x300.png'
-        });
+        // Test mode only: no lookup possible, so mark it clearly.
+        friends.push({ id: 'test-' + login, login, display_name: login + ' (test)', profile_image_url: '' });
         render();
-        document.getElementById('username').value = '';
+        input.value = '';
         return;
       }
       try {
-        const res = await fetch(`https://api.twitch.tv/helix/users?login=${login}`, {
-          headers: { 'Client-ID': clientId, 'Authorization': `Bearer ${helixToken}` }
+        const res = await fetch('https://api.twitch.tv/helix/users?login=' + encodeURIComponent(login), {
+          headers: { 'Client-ID': clientId, 'Authorization': 'Extension ' + helixToken }
         });
-        if (!res.ok) return alert('API error ' + res.status);
+        if (!res.ok) return say('Twitch lookup failed (' + res.status + ').');
         const data = await res.json();
-        if (data.data && data.data[0]) {
-          const user = data.data[0];
-          if (!friends.find(f => f.id === user.id)) {
-            friends.push({
-              id: user.id,
-              login: user.login,
-              display_name: user.display_name,
-              profile_image_url: user.profile_image_url || 'https://static-cdn.jtvnw.net/ttv-static/404_preview-300x300.png'
-            });
-            render();
-          }
-        } else {
-          alert('User not found');
+        const user = data.data && data.data[0];
+        if (!user) return say('No Twitch user named ' + login + '.');
+        if (!friends.some(f => f.id === user.id)) {
+          friends.push({ id: user.id, login: user.login, display_name: user.display_name, profile_image_url: user.profile_image_url || '' });
+          render();
         }
-      } catch (e) { alert('Error: ' + e.message); }
-      document.getElementById('username').value = '';
+        input.value = '';
+      } catch (e) { say('Error: ' + e.message); }
     };
 
-    saveBtn.onclick = () => {
+    function applyConfig(cfg) {
+      friends = Array.isArray(cfg.friends) ? cfg.friends : [];
+      const colors = cfg.colors || {};
+      tabColorEl.value = safeColor(colors.tab, DEFAULT_COLORS.tab);
+      trayColorEl.value = safeColor(colors.tray, DEFAULT_COLORS.tray);
+      const iv = Number(cfg.intervalMinutes);
+      intervalEl.value = Number.isFinite(iv) && iv >= 0 && iv <= 60 ? iv : 5;
+      render();
+      updatePreview();
+    }
+
+    document.getElementById('save').onclick = () => {
+      const iv = Math.max(0, Math.min(60, parseInt(intervalEl.value, 10) || 0));
+      const cfg = {
+        friends,
+        colors: { tab: safeColor(tabColorEl.value, DEFAULT_COLORS.tab), tray: safeColor(trayColorEl.value, DEFAULT_COLORS.tray) },
+        intervalMinutes: iv
+      };
       if (!isTwitchContext) {
-        localStorage.setItem('twitch-friends-backup', JSON.stringify({ friends }));
-        alert('Saved locally - load in viewer for testing');
-        return;
+        localStorage.setItem('stream-team-backup', JSON.stringify(cfg));
+        return say('Saved in this browser (test mode).');
       }
-      Twitch.ext.configuration.set('broadcaster', '0.0.2', JSON.stringify({ friends }));
-      alert('Saved to Twitch!');
+      Twitch.ext.configuration.set('broadcaster', CONFIG_VERSION, JSON.stringify(cfg));
+      say('Saved.');
     };
 
+    applyConfig({});
     if (isTwitchContext) {
       Twitch.ext.configuration.onChanged(() => {
-        if (Twitch.ext.configuration.broadcaster) {
-          try {
-            const cfg = JSON.parse(Twitch.ext.configuration.broadcaster.content);
-            if (cfg.friends) friends = cfg.friends;
-            render();
-          } catch (e) { alert('Config parse error'); }
+        const b = Twitch.ext.configuration.broadcaster;
+        if (b && b.content) {
+          try { applyConfig(JSON.parse(b.content)); } catch (e) { say('Could not read saved settings.'); }
         }
       });
-
-      Twitch.ext.onAuthorized((auth) => {
-        helixToken = auth.helixToken;
-      });
-
-      Twitch.ext.onError((e) => alert('Twitch error: ' + e));
+      Twitch.ext.onAuthorized((auth) => { helixToken = auth.helixToken; });
+      Twitch.ext.onError((e) => say('Twitch error: ' + e));
     } else {
-      const saved = localStorage.getItem('twitch-friends-backup');
-      if (saved) {
-        try {
-          const cfg = JSON.parse(saved);
-          if (cfg.friends) friends = cfg.friends;
-          render();
-        } catch (e) {}
-      }
+      try {
+        const saved = localStorage.getItem('stream-team-backup') || localStorage.getItem('twitch-friends-backup');
+        if (saved) applyConfig(JSON.parse(saved));
+      } catch (e) {}
     }
   </script>
 </body>
