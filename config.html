@@ -9,47 +9,56 @@
     body { font-family: Arial, sans-serif; background:#18181b; color:#efeff1; padding:20px; max-width:640px; }
     h1 { margin-top:0; }
     h2 { font-size:16px; margin:24px 0 8px; border-bottom:1px solid #333; padding-bottom:4px; }
-    input[type=text], input[type=number] { padding:10px; background:#1f1f23; border:1px solid #555; color:#fff; border-radius:4px; }
-    input[type=text] { width:calc(100% - 130px); }
+    input[type=text], input[type=number] { padding:10px; background:#1f1f23; border:1px solid #555; color:#fff; border-radius:4px; box-sizing:border-box; }
+    input[type=text] { width:100%; }
     input[type=number] { width:70px; }
     input[type=color] { width:56px; height:36px; border:none; background:none; padding:0; cursor:pointer; vertical-align:middle; }
-    button { background:#9146ff; color:#fff; border:none; padding:10px 18px; cursor:pointer; margin:5px 5px 5px 0; border-radius:4px; }
+    input[type=range] { width:160px; vertical-align:middle; }
+    button { background:#9146ff; color:#fff; border:none; padding:8px 16px; cursor:pointer; margin:5px 5px 5px 0; border-radius:4px; }
     button:hover { background:#7c3aed; }
     button.secondary { background:#3a3a3d; }
-    .row { margin:10px 0; display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
-    .friend { display:flex; align-items:center; background:#1f1f23; padding:8px 10px; margin:8px 0; border-radius:6px; }
-    .friend img { border-radius:50%; width:40px; height:40px; margin-right:10px; }
-    .friend span { flex:1; }
+    .row { margin:10px 0; display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+    .friend, .result { display:flex; align-items:center; background:#1f1f23; padding:8px 10px; margin:6px 0; border-radius:6px; }
+    .friend img, .result img { border-radius:50%; width:40px; height:40px; margin-right:10px; }
+    .friend span.t, .result span.t { flex:1; }
+    .live { color:#ff6b6b; font-size:11px; font-weight:bold; margin-left:6px; }
     .notice { color:#ffb86b; padding:10px; border:1px solid #ffb86b; border-radius:4px; margin:10px 0; display:none; }
+    .hint { color:#a0a0a8; font-size:12px; margin:4px 0; }
+    #results { max-height:300px; overflow-y:auto; }
     #status { color:#7ee787; min-height:20px; }
-    #preview { display:flex; height:64px; width:360px; margin-top:10px; border-radius:0 10px 10px 0; overflow:hidden; background:#000; }
-    #pvTray { flex:1; display:flex; align-items:center; gap:10px; padding:0 12px; font-size:12px; }
+    #preview { position:relative; height:64px; width:360px; margin-top:10px; border-radius:6px; overflow:hidden;
+      background: repeating-conic-gradient(#555 0% 25%, #333 0% 50%) 50% / 16px 16px; display:flex; }
+    #pvTray { flex:1; display:flex; align-items:center; gap:10px; padding:0 12px; font-size:12px; border-radius:0 0 0 0; }
     #pvTab { width:36px; display:flex; align-items:center; justify-content:center; font-weight:bold; font-size:11px; writing-mode:vertical-rl; }
-    .dot { width:34px; height:34px; border-radius:50%; background:rgba(255,255,255,.25); }
+    .dot { width:34px; height:34px; border-radius:50%; background:rgba(255,255,255,.3); }
   </style>
 </head>
 <body>
   <h1>Stream Team</h1>
-  <div id="notice" class="notice">Test mode: not running inside Twitch. Friends are added by name only, without avatars. Settings are saved in this browser only.</div>
+  <div id="notice" class="notice">Test mode: not running inside Twitch. Searching is off, so type a full username and press Add. Settings are saved in this browser only.</div>
 
   <h2>Your team</h2>
-  <div>
-    <input type="text" id="username" placeholder="Twitch username (login name)" maxlength="25" />
-    <button id="add">Add</button>
-  </div>
+  <input type="text" id="search" placeholder="Search Twitch by name" maxlength="25" autocomplete="off" />
+  <div class="hint" id="searchHint">Start typing a name, then click Add on the right person.</div>
+  <div id="results"></div>
   <div id="list"></div>
 
-  <h2>Colors</h2>
+  <h2>Colors and transparency</h2>
   <div class="row">
-    <label>Tab color <input type="color" id="tabColor"></label>
-    <label>Tray color <input type="color" id="trayColor"></label>
-    <button class="secondary" id="reset">Reset colors</button>
+    <label>Tab <input type="color" id="tabColor"></label>
+    <label>See-through <input type="range" id="tabAlpha" min="0" max="100" value="100"> <span id="tabAlphaV">100%</span></label>
   </div>
-  <div id="preview"><div id="pvTray"><div class="dot"></div><div class="dot"></div><span id="pvText">Your team</span></div><div id="pvTab">TEAM</div></div>
+  <div class="row">
+    <label>Tray <input type="color" id="trayColor"></label>
+    <label>See-through <input type="range" id="trayAlpha" min="0" max="100" value="95"> <span id="trayAlphaV">95%</span></label>
+  </div>
+  <div class="row"><button class="secondary" id="reset">Reset colors</button></div>
+  <div id="preview"><div id="pvTray"><div class="dot"></div><div class="dot"></div><span>Your team</span></div><div id="pvTab">TEAM</div></div>
+  <div class="hint">The checkerboard shows how much of the video will show through. 100% is solid, 0% is invisible.</div>
 
   <h2>Slide-out</h2>
   <div class="row">
-    <label>Slide out every <input type="number" id="interval" min="1" max="60" value="5"> minutes (0 turns it off)</label>
+    <label>Slide out every <input type="number" id="interval" min="0" max="60" value="5"> minutes (0 turns it off)</label>
   </div>
 
   <button id="save">Save</button>
@@ -60,112 +69,167 @@
     const clientId = 'v52hn2spd1ldo2zo34iv91xtkoo98s';
     const CONFIG_VERSION = '1';
     const DEFAULT_COLORS = { tab: '#9146ff', tray: '#18181b' };
+    const DEFAULT_ALPHA = { tab: 100, tray: 95 };
     const FALLBACK_AVATAR = 'https://static-cdn.jtvnw.net/ttv-static/404_preview-70x70.png';
     const isTwitchContext = typeof Twitch !== 'undefined' && Twitch.ext;
 
-    const listEl = document.getElementById('list');
-    const statusEl = document.getElementById('status');
-    const tabColorEl = document.getElementById('tabColor');
-    const trayColorEl = document.getElementById('trayColor');
-    const intervalEl = document.getElementById('interval');
+    const $ = (id) => document.getElementById(id);
+    const listEl = $('list'), resultsEl = $('results'), statusEl = $('status'), searchEl = $('search'), hintEl = $('searchHint');
+    const tabColorEl = $('tabColor'), trayColorEl = $('trayColor'), tabAlphaEl = $('tabAlpha'), trayAlphaEl = $('trayAlpha');
+    const intervalEl = $('interval');
     let friends = [];
     let helixToken = null;
+    let searchSeq = 0;
+    let searchTimer = null;
+    let searchBroken = false; // set if Twitch refuses the search endpoint
 
-    if (!isTwitchContext) document.getElementById('notice').style.display = 'block';
+    if (!isTwitchContext) $('notice').style.display = 'block';
 
-    function safeColor(c, fallback) { return /^#[0-9a-f]{6}$/i.test(c || '') ? c : fallback; }
-    function textOn(hex) {
-      const n = parseInt(hex.slice(1), 16);
-      const l = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
-      return l > 0.6 ? '#111111' : '#ffffff';
-    }
+    function safeColor(c, fb) { return /^#[0-9a-f]{6}$/i.test(c || '') ? c : fb; }
+    function clampPct(v, fb) { const n = Number(v); return Number.isFinite(n) ? Math.max(0, Math.min(100, Math.round(n))) : fb; }
+    function rgba(hex, pct) { const n = parseInt(hex.slice(1), 16); return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + (pct / 100) + ')'; }
+    function textOn(hex) { const n = parseInt(hex.slice(1), 16); const l = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; return l > 0.6 ? '#111111' : '#ffffff'; }
     function safeImg(u) { return typeof u === 'string' && /^https:\/\//.test(u) ? u : FALLBACK_AVATAR; }
     function say(msg) { statusEl.textContent = msg; setTimeout(() => { if (statusEl.textContent === msg) statusEl.textContent = ''; }, 4000); }
+    function authHeaders() { return { 'Client-ID': clientId, 'Authorization': 'Extension ' + helixToken }; }
 
     function updatePreview() {
       const tab = safeColor(tabColorEl.value, DEFAULT_COLORS.tab);
       const tray = safeColor(trayColorEl.value, DEFAULT_COLORS.tray);
-      const pvTray = document.getElementById('pvTray');
-      const pvTab = document.getElementById('pvTab');
-      pvTray.style.background = tray;
+      const ta = clampPct(tabAlphaEl.value, DEFAULT_ALPHA.tab);
+      const ya = clampPct(trayAlphaEl.value, DEFAULT_ALPHA.tray);
+      $('tabAlphaV').textContent = ta + '%';
+      $('trayAlphaV').textContent = ya + '%';
+      const pvTray = $('pvTray'), pvTab = $('pvTab');
+      pvTray.style.background = rgba(tray, ya);
       pvTray.style.color = textOn(tray);
-      pvTray.style.borderRight = '2px solid ' + tab;
-      pvTab.style.background = tab;
+      pvTray.style.borderRight = '2px solid ' + rgba(tab, ta);
+      pvTab.style.background = rgba(tab, ta);
       pvTab.style.color = textOn(tab);
     }
-    tabColorEl.oninput = updatePreview;
-    trayColorEl.oninput = updatePreview;
-    document.getElementById('reset').onclick = () => {
-      tabColorEl.value = DEFAULT_COLORS.tab;
-      trayColorEl.value = DEFAULT_COLORS.tray;
+    [tabColorEl, trayColorEl, tabAlphaEl, trayAlphaEl].forEach(el => { el.oninput = updatePreview; });
+    $('reset').onclick = () => {
+      tabColorEl.value = DEFAULT_COLORS.tab; trayColorEl.value = DEFAULT_COLORS.tray;
+      tabAlphaEl.value = DEFAULT_ALPHA.tab; trayAlphaEl.value = DEFAULT_ALPHA.tray;
       updatePreview();
     };
 
-    function render() {
+    function renderList() {
       listEl.textContent = '';
       friends.forEach((f, i) => {
         const div = document.createElement('div');
         div.className = 'friend';
         const img = document.createElement('img');
-        img.src = safeImg(f.profile_image_url);
-        img.alt = '';
+        img.src = safeImg(f.profile_image_url); img.alt = '';
         img.onerror = () => { img.src = FALLBACK_AVATAR; };
         const span = document.createElement('span');
+        span.className = 't';
         span.textContent = f.display_name + ' (' + f.login + ')';
         const btn = document.createElement('button');
-        btn.className = 'secondary';
-        btn.textContent = 'Remove';
-        btn.onclick = () => { friends.splice(i, 1); render(); };
+        btn.className = 'secondary'; btn.textContent = 'Remove';
+        btn.onclick = () => { friends.splice(i, 1); renderList(); };
         div.append(img, span, btn);
         listEl.appendChild(div);
       });
     }
 
-    document.getElementById('add').onclick = async () => {
-      const input = document.getElementById('username');
-      const login = input.value.trim().toLowerCase();
-      if (!/^[a-z0-9_]{1,25}$/.test(login)) return say('Usernames use letters, numbers and underscores only.');
-      if (friends.some(f => f.login === login)) return say('Already on the list.');
+    function addFriend(user) {
+      if (friends.some(f => f.id === user.id)) return say('Already on the list.');
+      friends.push(user);
+      renderList();
+      say('Added ' + user.display_name + '. Press Save when you are done.');
+    }
+
+    function renderResults(items) {
+      resultsEl.textContent = '';
+      items.forEach((u) => {
+        const div = document.createElement('div');
+        div.className = 'result';
+        const img = document.createElement('img');
+        img.src = safeImg(u.profile_image_url); img.alt = '';
+        img.onerror = () => { img.src = FALLBACK_AVATAR; };
+        const span = document.createElement('span');
+        span.className = 't';
+        span.textContent = u.display_name + ' (' + u.login + ')';
+        if (u.is_live) { const l = document.createElement('span'); l.className = 'live'; l.textContent = 'LIVE'; span.appendChild(l); }
+        const btn = document.createElement('button');
+        const already = friends.some(f => f.id === u.id);
+        btn.textContent = already ? 'Added' : 'Add';
+        btn.disabled = already;
+        btn.onclick = () => { addFriend({ id: u.id, login: u.login, display_name: u.display_name, profile_image_url: u.profile_image_url }); renderResults(items); };
+        div.append(img, span, btn);
+        resultsEl.appendChild(div);
+      });
+    }
+
+    async function exactLookup(login) {
+      const res = await fetch('https://api.twitch.tv/helix/users?login=' + encodeURIComponent(login), { headers: authHeaders() });
+      if (!res.ok) throw new Error('lookup ' + res.status);
+      const data = await res.json();
+      const u = data.data && data.data[0];
+      return u ? [{ id: u.id, login: u.login, display_name: u.display_name, profile_image_url: u.profile_image_url || '', is_live: false }] : [];
+    }
+
+    async function runSearch(q) {
+      const seq = ++searchSeq;
+      if (!q) { resultsEl.textContent = ''; hintEl.textContent = 'Start typing a name, then click Add on the right person.'; return; }
 
       if (!isTwitchContext || !helixToken) {
-        // Test mode only: no lookup possible, so mark it clearly.
-        friends.push({ id: 'test-' + login, login, display_name: login + ' (test)', profile_image_url: '' });
-        render();
-        input.value = '';
+        // Test mode: nothing to search, so offer the typed name as a test entry.
+        if (/^[a-z0-9_]{1,25}$/i.test(q)) renderResults([{ id: 'test-' + q.toLowerCase(), login: q.toLowerCase(), display_name: q + ' (test)', profile_image_url: '' }]);
         return;
       }
       try {
-        const res = await fetch('https://api.twitch.tv/helix/users?login=' + encodeURIComponent(login), {
-          headers: { 'Client-ID': clientId, 'Authorization': 'Extension ' + helixToken }
-        });
-        if (!res.ok) return say('Twitch lookup failed (' + res.status + ').');
-        const data = await res.json();
-        const user = data.data && data.data[0];
-        if (!user) return say('No Twitch user named ' + login + '.');
-        if (!friends.some(f => f.id === user.id)) {
-          friends.push({ id: user.id, login: user.login, display_name: user.display_name, profile_image_url: user.profile_image_url || '' });
-          render();
+        let items = [];
+        if (!searchBroken) {
+          const res = await fetch('https://api.twitch.tv/helix/search/channels?first=8&query=' + encodeURIComponent(q), { headers: authHeaders() });
+          if (res.ok) {
+            const data = await res.json();
+            items = (data.data || []).map(c => ({ id: c.id, login: c.broadcaster_login, display_name: c.display_name, profile_image_url: c.thumbnail_url || '', is_live: !!c.is_live }));
+            hintEl.textContent = 'Click Add on the right person.';
+          } else if (res.status === 401 || res.status === 403 || res.status === 404) {
+            searchBroken = true; // Twitch does not allow search for this extension; fall back below
+          } else {
+            throw new Error('search ' + res.status);
+          }
         }
-        input.value = '';
-      } catch (e) { say('Error: ' + e.message); }
+        if (searchBroken) {
+          hintEl.textContent = 'Twitch only allows exact-name lookup here. Type the full username.';
+          if (/^[a-z0-9_]{1,25}$/i.test(q)) items = await exactLookup(q.toLowerCase());
+        }
+        if (seq !== searchSeq) return; // a newer search is running
+        renderResults(items);
+        if (items.length === 0) hintEl.textContent = searchBroken ? 'No exact match. Check the spelling.' : 'No channels found.';
+      } catch (e) {
+        if (seq === searchSeq) hintEl.textContent = 'Search failed (' + e.message + '). Try again.';
+      }
+    }
+
+    searchEl.oninput = () => {
+      clearTimeout(searchTimer);
+      const q = searchEl.value.trim();
+      searchTimer = setTimeout(() => runSearch(q), 300);
     };
 
     function applyConfig(cfg) {
       friends = Array.isArray(cfg.friends) ? cfg.friends : [];
-      const colors = cfg.colors || {};
+      const colors = cfg.colors || {}, alpha = cfg.alpha || {};
       tabColorEl.value = safeColor(colors.tab, DEFAULT_COLORS.tab);
       trayColorEl.value = safeColor(colors.tray, DEFAULT_COLORS.tray);
+      tabAlphaEl.value = clampPct(alpha.tab, DEFAULT_ALPHA.tab);
+      trayAlphaEl.value = clampPct(alpha.tray, DEFAULT_ALPHA.tray);
       const iv = Number(cfg.intervalMinutes);
       intervalEl.value = Number.isFinite(iv) && iv >= 0 && iv <= 60 ? iv : 5;
-      render();
+      renderList();
       updatePreview();
     }
 
-    document.getElementById('save').onclick = () => {
+    $('save').onclick = () => {
       const iv = Math.max(0, Math.min(60, parseInt(intervalEl.value, 10) || 0));
       const cfg = {
         friends,
         colors: { tab: safeColor(tabColorEl.value, DEFAULT_COLORS.tab), tray: safeColor(trayColorEl.value, DEFAULT_COLORS.tray) },
+        alpha: { tab: clampPct(tabAlphaEl.value, DEFAULT_ALPHA.tab), tray: clampPct(trayAlphaEl.value, DEFAULT_ALPHA.tray) },
         intervalMinutes: iv
       };
       if (!isTwitchContext) {
@@ -180,15 +244,13 @@
     if (isTwitchContext) {
       Twitch.ext.configuration.onChanged(() => {
         const b = Twitch.ext.configuration.broadcaster;
-        if (b && b.content) {
-          try { applyConfig(JSON.parse(b.content)); } catch (e) { say('Could not read saved settings.'); }
-        }
+        if (b && b.content) { try { applyConfig(JSON.parse(b.content)); } catch (e) { say('Could not read saved settings.'); } }
       });
       Twitch.ext.onAuthorized((auth) => { helixToken = auth.helixToken; });
       Twitch.ext.onError((e) => say('Twitch error: ' + e));
     } else {
       try {
-        const saved = localStorage.getItem('stream-team-backup') || localStorage.getItem('twitch-friends-backup');
+        const saved = localStorage.getItem('stream-team-backup');
         if (saved) applyConfig(JSON.parse(saved));
       } catch (e) {}
     }

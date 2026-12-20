@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://extension-files.twitch.tv; style-src 'self' 'unsafe-inline'; img-src * data:; connect-src https://api.twitch.tv;">
   <style>
-    :root { --tab: #9146ff; --tab-text: #ffffff; --tray: rgba(24,24,27,0.95); --tray-text: #efeff1; }
+    :root { --tab: rgba(145,70,255,1); --tab-text: #ffffff; --tray: rgba(24,24,27,0.95); --tray-text: #efeff1; }
     html, body { margin: 0; background: transparent; }
     #team {
       position: fixed;
@@ -19,7 +19,6 @@
       transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
       z-index: 2147483647;
       box-sizing: border-box;
-      filter: drop-shadow(0 4px 14px rgba(0,0,0,0.5));
     }
     #team.open { transform: translateX(0); }
 
@@ -95,6 +94,7 @@
   <script>
     const clientId = 'v52hn2spd1ldo2zo34iv91xtkoo98s';
     const DEFAULT_COLORS = { tab: '#9146ff', tray: '#18181b' };
+    const DEFAULT_ALPHA = { tab: 100, tray: 95 };
     const FALLBACK_AVATAR = 'https://static-cdn.jtvnw.net/ttv-static/404_preview-70x70.png';
     const PEEK_SECONDS = 8;
     const LIVE_REFRESH_MS = 2 * 60 * 1000;
@@ -105,7 +105,7 @@
     const tray = document.getElementById('tray');
 
     let friends = [];
-    let settings = { colors: { ...DEFAULT_COLORS }, intervalMinutes: 5 };
+    let settings = { colors: { ...DEFAULT_COLORS }, alpha: { ...DEFAULT_ALPHA }, intervalMinutes: 5 };
     let liveIds = new Set();
     let helixToken = null;
     let pinned = false;
@@ -114,10 +114,11 @@
     let peekEvery = null;
     let liveTimer = null;
 
-    function safeColor(c, fallback) { return /^#[0-9a-f]{6}$/i.test(c || '') ? c : fallback; }
-    function rgba(hex, a) {
+    function safeColor(c, fb) { return /^#[0-9a-f]{6}$/i.test(c || '') ? c : fb; }
+    function clampPct(v, fb) { const n = Number(v); return Number.isFinite(n) ? Math.max(0, Math.min(100, Math.round(n))) : fb; }
+    function rgba(hex, pct) {
       const n = parseInt(hex.slice(1), 16);
-      return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+      return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + (pct / 100) + ')';
     }
     function textOn(hex) {
       const n = parseInt(hex.slice(1), 16);
@@ -130,9 +131,9 @@
       const tabC = safeColor(settings.colors.tab, DEFAULT_COLORS.tab);
       const trayC = safeColor(settings.colors.tray, DEFAULT_COLORS.tray);
       const root = document.documentElement.style;
-      root.setProperty('--tab', tabC);
+      root.setProperty('--tab', rgba(tabC, clampPct(settings.alpha.tab, DEFAULT_ALPHA.tab)));
       root.setProperty('--tab-text', textOn(tabC));
-      root.setProperty('--tray', rgba(trayC, 0.95));
+      root.setProperty('--tray', rgba(trayC, clampPct(settings.alpha.tray, DEFAULT_ALPHA.tray)));
       root.setProperty('--tray-text', textOn(trayC));
     }
 
@@ -207,6 +208,7 @@
     function readConfig(cfg) {
       friends = Array.isArray(cfg.friends) ? cfg.friends : [];
       settings.colors = { ...DEFAULT_COLORS, ...(cfg.colors || {}) };
+      settings.alpha = { ...DEFAULT_ALPHA, ...(cfg.alpha || {}) };
       const iv = Number(cfg.intervalMinutes);
       settings.intervalMinutes = Number.isFinite(iv) && iv >= 0 && iv <= 60 ? iv : 5;
       applyColors();
